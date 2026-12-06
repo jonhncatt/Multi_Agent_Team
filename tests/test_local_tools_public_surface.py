@@ -7,6 +7,8 @@ from pathlib import Path
 import shlex
 import subprocess
 
+from PIL import Image, ImageDraw, ImageFont
+
 from app.config import load_config
 from app.local_tools import LocalToolExecutor
 
@@ -873,6 +875,20 @@ def test_image_read_uses_local_ocr_when_no_runtime_handler(tmp_path: Path, monke
     assert result["diagnostics"]["visible_text_preview"] == "HELLO OCR"
 
 
+def test_image_read_recognizes_text_with_installed_rapidocr(tmp_path: Path) -> None:
+    image_path = tmp_path / "ocr.png"
+    sample = Image.new("RGB", (640, 160), "white")
+    font = ImageFont.load_default(size=64)
+    ImageDraw.Draw(sample).text((30, 30), "HELLO OCR", fill="black", font=font)
+    sample.save(image_path)
+
+    result = LocalToolExecutor(_config(tmp_path)).image_read(str(image_path))
+
+    assert result["ok"], result
+    assert result["engines_tried"] == ["rapidocr"]
+    assert result["visible_text"] == "HELLO OCR"
+
+
 def test_image_read_falls_back_to_tesseract_when_rapidocr_is_unavailable(tmp_path: Path, monkeypatch) -> None:
     executor = LocalToolExecutor(_config(tmp_path))
     image_path = tmp_path / "tiny.png"
@@ -982,7 +998,7 @@ def test_image_read_reports_ocr_unavailable_without_runtime_handler(tmp_path: Pa
 
 def test_ocr_status_prefers_rapidocr_and_reports_fallbacks(tmp_path: Path, monkeypatch) -> None:
     executor = LocalToolExecutor(_config(tmp_path))
-    monkeypatch.setattr(LocalToolExecutor, "_probe_rapidocr_status", staticmethod(lambda: (True, "")))
+    monkeypatch.setattr(LocalToolExecutor, "_probe_rapidocr", staticmethod(lambda: ("rapidocr", "")))
     monkeypatch.setattr(LocalToolExecutor, "_probe_tesseract_status", staticmethod(lambda: (False, "tesseract is not installed")))
 
     status = executor.ocr_status()

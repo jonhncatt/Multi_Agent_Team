@@ -1,7 +1,7 @@
 # Vintage Programmer
 
 ![Version](https://img.shields.io/badge/version-3.1.7-blue)
-![Python](https://img.shields.io/badge/python-3.11-blue)
+![Python](https://img.shields.io/badge/python-3.11%20%7C%203.14.10-blue)
 ![Backend](https://img.shields.io/badge/backend-FastAPI-green)
 ![Browser](https://img.shields.io/badge/browser-Playwright-green)
 ![Providers](https://img.shields.io/badge/providers-OpenAI%20%7C%20compatible%20%7C%20OpenRouter%20%7C%20Ollama-purple)
@@ -48,7 +48,7 @@ When running project Python commands, prefer `./.venv/bin/python` if the project
 
 ## Python Version
 
-Python `3.11` is recommended for the current stable runtime. Python `3.12` is also acceptable. Python `3.13` is not the primary tested environment yet, and packages with native wheels such as OCR, ONNXRuntime, or image/PDF tooling may have compatibility gaps depending on platform.
+This branch supports Python `3.11` and `3.14.10`. To deploy with Python 3.14.10, create a fresh `.venv` with that interpreter before installing dependencies. See the [Windows setup guide](README.windows.md#运行) for the Windows commands.
 
 ## Command Safety
 

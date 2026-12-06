@@ -14,13 +14,20 @@ if (-not (Test-Path $Python)) {
         $Python = "py"
     }
     else {
-        throw "Python was not found. Install Python 3.11 or create .venv first."
+        throw "Python was not found. Create .venv with Python 3.14.10 or pass -Python."
     }
 }
 
-& $Python -m pip install -r desktop\windows\requirements-build.txt
-& $Python -m pytest -q tests\test_desktop_assets.py tests\test_desktop_launcher.py
-& $Python -m PyInstaller `
+function Invoke-BuildPython {
+    & $Python @args
+    if ($LASTEXITCODE -ne 0) {
+        throw "Python command failed with exit code $LASTEXITCODE ($args)."
+    }
+}
+
+Invoke-BuildPython -m pip install -r desktop\windows\requirements-build.txt
+Invoke-BuildPython -m pytest -q tests\test_desktop_assets.py tests\test_desktop_launcher.py
+Invoke-BuildPython -m PyInstaller `
     --noconfirm `
     --clean `
     --onefile `
@@ -30,7 +37,7 @@ if (-not (Test-Path $Python)) {
     --name VintageProgrammer `
     desktop\launcher.py
 
-& $Python desktop\windows\verify_executable_icon.py dist\VintageProgrammer.exe
+Invoke-BuildPython desktop\windows\verify_executable_icon.py dist\VintageProgrammer.exe
 
 Write-Host "Built: $RepoRoot\dist\VintageProgrammer.exe"
 Write-Host "Copy VintageProgrammer.exe into $RepoRoot before double-clicking it."

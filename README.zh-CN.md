@@ -1,7 +1,7 @@
 # Vintage Programmer
 
 ![Version](https://img.shields.io/badge/version-3.1.7-blue)
-![Python](https://img.shields.io/badge/python-3.11-blue)
+![Python](https://img.shields.io/badge/python-3.11%20%7C%203.14.10-blue)
 ![Backend](https://img.shields.io/badge/backend-FastAPI-green)
 ![Browser](https://img.shields.io/badge/browser-Playwright-green)
 ![Providers](https://img.shields.io/badge/providers-OpenAI%20%7C%20compatible%20%7C%20OpenRouter%20%7C%20Ollama-purple)
@@ -48,7 +48,7 @@ Context 状态采用 Codex 风格的轻量常驻显示：聊天主路径只使�
 
 ## Python Version
 
-稳定的 v2.9.x 运行时推荐使用 Python `3.11`。Python `3.12` 也可接受。Python `3.13` 目前还不是主要测试环境，OCR、ONNXRuntime、图片/PDF 处理等原生 wheel 依赖在不同平台上可能出现兼容性问题。
+本分支支持 Python `3.11` 和 `3.14.10`。使用 Python 3.14.10 部署时，请用该版本新建 `.venv` 再安装依赖。Windows 用户可参照 [Windows 安装指南](README.windows.md#运行)。
 
 ## Command Safety
 

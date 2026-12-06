@@ -131,8 +131,18 @@ def test_python_resolution_prefers_repository_virtualenv(tmp_path: Path) -> None
     python.write_bytes(b"")
 
     assert resolve_python_command(root, frozen=True, which=lambda _name: None) == (
-        str(python.resolve()),
+        str(python.absolute()),
     )
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="POSIX virtual environments use symlinks")
+def test_python_resolution_preserves_virtualenv_symlink(tmp_path: Path) -> None:
+    root = _project_root(tmp_path)
+    python = root / ".venv" / "bin" / "python"
+    python.parent.mkdir(parents=True)
+    python.symlink_to(sys.executable)
+
+    assert resolve_python_command(root, frozen=True) == (str(python.absolute()),)
 
 
 def test_browser_resolution_finds_google_chrome(tmp_path: Path) -> None:

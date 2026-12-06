@@ -34,7 +34,8 @@ The Python dependency list below covers direct dependencies declared in `require
 | `openpyxl` | 3.1.5 | MIT | runtime |
 | `Pillow` | 12.2.0 | MIT-CMU | runtime |
 | `pillow-heif` | 1.3.0 | BSD-3-Clause | runtime |
-| `rapidocr-onnxruntime` | 1.4.4 | Apache-2.0 | runtime |
+| `rapidocr-onnxruntime` | 1.4.4 | Apache-2.0 | runtime, Python below 3.13 |
+| `rapidocr` | 3.10.0 | Apache-2.0, model notices in wheel | runtime, Python 3.13 and later |
 | `onnxruntime` | 1.26.0 | MIT | runtime |
 | `playwright` | 1.60.0 | Apache-2.0 | runtime |
 | `pathspec` | 0.12.1 | MPL-2.0 | runtime, filesystem ignore-pattern parsing only; unmodified dependency, no vendored source |

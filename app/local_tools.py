@@ -1465,6 +1465,10 @@ class LocalToolExecutor:
 
     @staticmethod
     def _extract_rapidocr_text(payload: Any) -> str:
+        texts = getattr(payload, "txts", None)
+        if texts is not None:
+            return "\n".join(texts)
+
         items = payload[0] if isinstance(payload, tuple) and payload else payload
         if not isinstance(items, list):
             return ""
@@ -1489,14 +1493,15 @@ class LocalToolExecutor:
         return "\n".join(parts)
 
     @staticmethod
-    def _probe_rapidocr_status() -> tuple[bool, str]:
-        rapidocr_spec = importlib.util.find_spec("rapidocr_onnxruntime")
-        if rapidocr_spec is None:
-            return False, "rapidocr unavailable: No module named 'rapidocr_onnxruntime'"
-        onnx_spec = importlib.util.find_spec("onnxruntime")
-        if onnx_spec is None:
-            return False, "rapidocr unavailable: No module named 'onnxruntime'"
-        return True, ""
+    def _probe_rapidocr() -> tuple[str | None, str]:
+        for module_name in ("rapidocr", "rapidocr_onnxruntime"):
+            if importlib.util.find_spec(module_name) is not None:
+                break
+        else:
+            return None, "rapidocr unavailable: Install rapidocr or rapidocr_onnxruntime"
+        if importlib.util.find_spec("onnxruntime") is None:
+            return None, "rapidocr unavailable: No module named 'onnxruntime'"
+        return module_name, ""
 
     @staticmethod
     def _probe_tesseract_status() -> tuple[bool, str]:
@@ -1506,7 +1511,8 @@ class LocalToolExecutor:
         return False, "tesseract is not installed"
 
     def ocr_status(self) -> dict[str, Any]:
-        rapidocr_available, rapidocr_detail = self._probe_rapidocr_status()
+        rapidocr_module, rapidocr_detail = self._probe_rapidocr()
+        rapidocr_available = rapidocr_module is not None
         tesseract_available, tesseract_detail = self._probe_tesseract_status()
         warning = ""
         if rapidocr_available:
@@ -1582,17 +1588,16 @@ class LocalToolExecutor:
             return path, (lambda: None), [f"ocr_preprocess_failed:{exc}"]
 
     def _run_rapidocr_ocr(self, path: str, max_output_chars: int) -> dict[str, Any]:
-        rapidocr_available, rapidocr_detail = self._probe_rapidocr_status()
-        if not rapidocr_available:
+        module_name, rapidocr_detail = self._probe_rapidocr()
+        if module_name is None:
             return {
                 "ok": False,
                 "engine": "rapidocr",
                 "available": False,
                 "error": rapidocr_detail or "rapidocr unavailable",
             }
-        rapidocr_module = importlib.import_module("rapidocr_onnxruntime")
-
         try:
+            rapidocr_module = importlib.import_module(module_name)
             engine = rapidocr_module.RapidOCR()
             raw_result = engine(str(path))
         except Exception as exc:
