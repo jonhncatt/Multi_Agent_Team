@@ -289,15 +289,16 @@ def resolve_python_command(
     )
     for candidate in candidates:
         if candidate.is_file():
-            return (str(candidate.resolve()),)
+            # Following a venv's Python symlink can bypass its pyvenv.cfg.
+            return (str(candidate.absolute()),)
 
     is_frozen = bool(getattr(sys, "frozen", False)) if frozen is None else frozen
     if not is_frozen and Path(sys.executable).is_file():
-        return (str(Path(sys.executable).resolve()),)
+        return (str(Path(sys.executable).absolute()),)
     for command in ("python.exe", "python", "py.exe", "py", "python3"):
         resolved = which(command)
         if resolved:
-            return (str(Path(resolved).resolve()),)
+            return (str(Path(resolved).absolute()),)
     raise LauncherError(
         "Python was not found. Create .venv in the Vintage Programmer repository before using the desktop launcher."
     )

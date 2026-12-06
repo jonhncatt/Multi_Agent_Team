@@ -74,7 +74,7 @@ def test_vp_openrouter_env_uses_dedicated_keys(monkeypatch, tmp_path) -> None:
     monkeypatch.setenv("VP_LLM_PROVIDER", "openrouter")
     monkeypatch.setenv("VP_OPENROUTER_API_KEY", "router-key")
     monkeypatch.setenv("VP_OPENROUTER_DEFAULT_MODEL", "google/gemma-4-31b-it:free")
-    monkeypatch.setenv("VP_OPENROUTER_MODEL_FALLBACKS", "nvidia/nemotron-3-super-120b-a12b:free")
+    monkeypatch.setenv("VP_OPENROUTER_MODEL_FALLBACKS", "nvidia/nemotron-3.5-super-vl:free")
 
     config = load_config()
 
@@ -84,7 +84,7 @@ def test_vp_openrouter_env_uses_dedicated_keys(monkeypatch, tmp_path) -> None:
     assert config.llm_api_key_env_keys[0] == "VP_OPENROUTER_API_KEY"
     assert config.default_model == "google/gemma-4-31b-it:free"
     assert "google/gemma-4-31b-it:free" in config.model_options
-    assert "nvidia/nemotron-3-super-120b-a12b:free" in config.model_options
+    assert "nvidia/nemotron-3.5-super-vl:free" in config.model_options
 
 
 def test_openai_requires_explicit_api_key_configuration(monkeypatch, tmp_path) -> None:

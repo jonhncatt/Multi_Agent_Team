@@ -1,7 +1,7 @@
 # Vintage Programmer
 
-![Version](https://img.shields.io/badge/version-3.1.7-blue)
-![Python](https://img.shields.io/badge/python-3.11-blue)
+![Version](https://img.shields.io/badge/version-3.1.8-blue)
+![Python](https://img.shields.io/badge/python-3.11%20%7C%203.14.10-blue)
 ![Backend](https://img.shields.io/badge/backend-FastAPI-green)
 ![Browser](https://img.shields.io/badge/browser-Playwright-green)
 ![Providers](https://img.shields.io/badge/providers-OpenAI%20%7C%20compatible%20%7C%20OpenRouter%20%7C%20Ollama-purple)
@@ -15,7 +15,7 @@
 
 [中文ホーム](README.md) · [中文 README](README.zh-CN.md) · [English README](README.en.md) · [Windows Guide](README.windows.md) · [ドキュメント索引](docs/README.md) · [Release Flow](RELEASING.md)
 
-現在の安定版: `3.1.7`
+現在の安定版: `3.1.8`
 
 ## Stable Runtime
 
@@ -48,7 +48,7 @@ Context 状態は cached/quick 見積もりを使い、チャットの通常経�
 
 ## Python Version
 
-現在の安定 runtime では Python `3.11` を推奨します。Python `3.12` も利用可能です。Python `3.13` はまだ主要なテスト対象ではなく、OCR、ONNXRuntime、画像/PDF 処理など native wheel に依存するパッケージで環境差が出る可能性があります。
+このブランチは Python `3.11` と `3.14.10` に対応しています。Python 3.14.10 で導入する場合は、そのバージョンで `.venv` を新規作成してから依存パッケージをインストールしてください。Windows での手順は [Windows セットアップガイド](README.windows.md#运行) を参照してください。
 
 ## Command Safety
 
@@ -200,7 +200,7 @@ VP_LLM_PROVIDER=openrouter
 VP_OPENROUTER_API_KEY=your_openrouter_key
 VP_OPENROUTER_BASE_URL=https://openrouter.ai/api/v1
 VP_OPENROUTER_DEFAULT_MODEL=google/gemma-4-31b-it:free
-VP_OPENROUTER_MODEL_FALLBACKS=nvidia/nemotron-3-super-120b-a12b:free
+VP_OPENROUTER_MODEL_FALLBACKS=nvidia/nemotron-3.5-super-vl:free
 ```
 
 ### ローカル Ollama

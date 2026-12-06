@@ -4510,7 +4510,6 @@ function mergeHealthSlices(previousHealth, bootstrapData, runtimeData) {
     ...prev,
     ...bootstrap,
     runtime_status: runtime.runtime_status || prev.runtime_status || {},
-    ocr_status: runtime.ocr_status || prev.ocr_status || {},
     context_meter: runtime.context_meter || prev.context_meter || {},
     compaction_status: runtime.compaction_status || prev.compaction_status || {},
     default_project_id: bootstrap.default_project_id || prev.default_project_id || runtime.project_id || "",

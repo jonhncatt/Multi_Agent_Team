@@ -55,8 +55,13 @@ screen, and reloads the page automatically when the new process is ready.
 
 ## Build on Windows
 
+For a Python 3.14.10 deployment, first create the project's `.venv` with
+Python 3.14.10 as described in [the Windows setup guide](../../README.windows.md).
+The build uses that interpreter to package the launcher. The launcher then
+starts the backend with the repository's `.venv`.
+
 ```powershell
-desktop\windows\build.ps1
+.\desktop\windows\build.ps1
 ```
 
 The executable is written to `dist\VintageProgrammer.exe`.

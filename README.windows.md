@@ -1,6 +1,6 @@
 # Vintage Programmer Windows 指南
 
-当前稳定版本：`3.1.7`。
+当前稳定版本：`3.1.8`。
 
 ## Stable Runtime
 
@@ -10,9 +10,9 @@
 
 ## Python Version
 
-稳定的 v2.9.x 运行时推荐 Python `3.11`。Python `3.12` 也可接受。Python `3.13` 目前还不是主要测试环境，OCR、ONNXRuntime、图片/PDF 处理等依赖在不同机器上可能出现兼容性差异。
+公司电脑要求 Python `3.14.10` 时，请使用标准的 64 位 CPython，按下方步骤新建 `.venv`。读取图片文字或内容时，请在 VP 中选择支持图片输入的模型。
 
-如果你已经确认当前 `python` 指向的是受支持版本，也可以直接使用 `python -m venv .venv`。如果不确定当前默认版本，优先使用 `py -3.11 -m venv .venv`；没有 `3.11` 时再考虑 `py -3.12 -m venv .venv`。
+从 Python 3.11 或 3.12 升级时，先退出 VP，再将原来的 `.venv` 改名为 `.venv-backup` 或其他未占用的目录名。随后用 Python 3.14.10 重建 `.venv`。已有的 `.env` 和项目数据可继续使用。
 
 ## Max Output Tokens
 
@@ -45,17 +45,19 @@ Context 状态采用轻量常驻显示：聊天主路径只用缓存或 quick �
 
 ## 运行
 
+如果公司环境只提供 `python` 命令，先用 `python --version` 确认版本为 `3.14.10`，再用 `python -m venv .venv` 创建虚拟环境。
+
 ```powershell
 cd C:\path\to\new_validation_agent
-# 推荐：显式指定 Python 3.11
-py -3.11 -m venv .venv
-# 可选：如果当前 python 已经是受支持版本（推荐 3.11，可接受 3.12）
-# python -m venv .venv
-Copy-Item .env.example .env
-.venv\Scripts\python.exe -m pip install --upgrade pip
-.venv\Scripts\python.exe -m pip install -r requirements.txt
-.venv\Scripts\python.exe -m playwright install chromium
-.venv\Scripts\python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8080
+py -3.14 --version
+# 确认输出为 Python 3.14.10 后继续
+py -3.14 -m venv .venv
+.\.venv\Scripts\python.exe --version
+if (-not (Test-Path .env)) { Copy-Item .env.example .env }
+.\.venv\Scripts\python.exe -m pip install --upgrade pip
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe -m playwright install chromium
+.\.venv\Scripts\python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8080
 ```
 
 打开：
@@ -70,7 +72,9 @@ Copy-Item .env.example .env
 
 从 GitHub Actions 的 **Windows Desktop Launcher** workflow 下载
 `vintage-programmer-windows-launcher`，把其中的 `VintageProgrammer.exe` 放在仓库根目录，
-完成上面的 `.venv` 与 `.env` 配置后即可双击启动。必须安装 Google Chrome；再次双击会优先
+完成上面的 `.venv` 与 `.env` 配置后即可双击启动。公司要求 Python 3.14.10 时，请使用以
+Python 3.14.10 打包的启动器，或按 [本地构建说明](desktop/windows/README.md) 重新打包。
+桌面窗口需要 Google Chrome。再次双击会优先
 唤醒已有的 VP 窗口，只有窗口已关闭时才会重新打开。右上角的 `Exit` 按钮会
 停止任务和本地后台后完全退出。直接关闭 Chrome 窗口无法可靠通知 launcher，因此不会自动承担
 后台关闭职责。
@@ -131,7 +135,7 @@ VP_LLM_PROVIDER=openrouter
 VP_OPENROUTER_API_KEY=你的_openrouter_key
 VP_OPENROUTER_BASE_URL=https://openrouter.ai/api/v1
 VP_OPENROUTER_DEFAULT_MODEL=google/gemma-4-31b-it:free
-VP_OPENROUTER_MODEL_FALLBACKS=nvidia/nemotron-3-super-120b-a12b:free
+VP_OPENROUTER_MODEL_FALLBACKS=nvidia/nemotron-3.5-super-vl:free
 ```
 
 如果你看到的是这个模型页面：

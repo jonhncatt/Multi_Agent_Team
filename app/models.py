@@ -774,6 +774,7 @@ class RuntimeStatusResponse(BaseModel):
     git_branch: str = ""
     cwd: str = ""
     runtime_status: dict[str, object] = Field(default_factory=dict)
+    # Legacy response key kept for clients written before model-only image reading.
     ocr_status: dict[str, object] = Field(default_factory=dict)
     context_meter: ContextMeter = Field(default_factory=ContextMeter)
     compaction_status: CompactionStatus = Field(default_factory=CompactionStatus)

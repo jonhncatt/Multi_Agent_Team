@@ -8,20 +8,28 @@ on:
       - "codex/**"
     paths:
       - "desktop/**"
+      - "requirements*.txt"
+      - "app/local_tools.py"
+      - "app/vp_runtime_backend.py"
       - "tests/test_desktop_assets.py"
       - "tests/test_desktop_launcher.py"
+      - "tests/test_local_tools_public_surface.py"
       - ".github/workflows/windows-desktop-launcher.yml"
   pull_request:
     paths:
       - "desktop/**"
+      - "requirements*.txt"
+      - "app/local_tools.py"
+      - "app/vp_runtime_backend.py"
       - "tests/test_desktop_assets.py"
       - "tests/test_desktop_launcher.py"
+      - "tests/test_local_tools_public_surface.py"
       - ".github/workflows/windows-desktop-launcher.yml"
 
 jobs:
   build-launcher:
     runs-on: windows-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
 
     steps:
       - name: Checkout
@@ -30,9 +38,11 @@ jobs:
       - name: Setup Python
         uses: actions/setup-python@v5
         with:
-          python-version: "3.11"
+          python-version: "3.14.10"
           cache: "pip"
-          cache-dependency-path: desktop/windows/requirements-build.txt
+          cache-dependency-path: |
+            desktop/windows/requirements-build.txt
+            requirements*.txt
 
       - name: Install launcher build dependencies
         run: python -m pip install -r desktop/windows/requirements-build.txt
@@ -54,6 +64,15 @@ jobs:
 
       - name: Verify Windows Shell can extract the executable icon
         run: python desktop/windows/verify_executable_icon.py dist/VintageProgrammer.exe
+
+      - name: Test backend and multimodal image reading in the deployment environment
+        shell: pwsh
+        run: |
+          python -m venv .venv
+          .\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt
+          .\.venv\Scripts\python.exe -m pytest -q `
+            tests/integration/test_chat_vintage_programmer_api.py::test_health_endpoint_is_lightweight `
+            tests/test_local_tools_public_surface.py::test_image_read_sends_image_to_native_multimodal_model
 
       - name: Smoke-test executable configuration
         shell: pwsh
@@ -78,6 +97,10 @@ jobs:
           $diagnostics = Get-Content $diagnosticsPath | ConvertFrom-Json
           if ($diagnostics.app_url -ne "http://127.0.0.1:8080") {
             throw "Unexpected launcher URL: $($diagnostics.app_url)"
+          }
+          $expectedPython = (Resolve-Path .\.venv\Scripts\python.exe).Path
+          if ($diagnostics.python_command[0] -ne $expectedPython) {
+            throw "Packaged launcher did not select the deployment virtual environment."
           }
           if (-not $diagnostics.browser_path) {
             throw "Packaged launcher did not resolve Google Chrome."

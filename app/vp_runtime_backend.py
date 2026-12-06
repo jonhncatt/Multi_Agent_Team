@@ -967,7 +967,7 @@ class VPRuntimeBackend:
             ),
             self._StructuredTool.from_function(
                 name="image_read",
-                description="Read the visible contents of one local image, including OCR-style text extraction and a concise visual analysis.",
+                description="Use the active vision-capable model to read visible text and analyze one local image.",
                 args_schema=ImageReadArgs,
                 func=self._image_read_tool,
             ),

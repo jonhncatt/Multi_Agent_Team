@@ -7,8 +7,11 @@ from pathlib import Path
 import shlex
 import subprocess
 
+import httpx
+
 from app.config import load_config
 from app.local_tools import LocalToolExecutor
+from app.vp_runtime_backend import VPRuntimeBackend
 
 
 _ONE_PIXEL_PNG = base64.b64decode(
@@ -744,28 +747,18 @@ def test_image_read_uses_registered_handler_and_model_hint(tmp_path: Path) -> No
     assert seen["max_output_chars"] == "1234"
 
 
-def test_image_read_keeps_complete_ocr_text_for_generic_result_paging(tmp_path: Path, monkeypatch) -> None:
+def test_image_read_keeps_complete_model_text_for_generic_result_paging(tmp_path: Path) -> None:
     executor = LocalToolExecutor(_config(tmp_path))
     image_path = tmp_path / "tiny.png"
     image_path.write_bytes(_ONE_PIXEL_PNG)
-    ocr_text = "OCR" * 10000
-    monkeypatch.setattr(
-        executor,
-        "_perform_local_image_ocr",
-        lambda *_args, **_kwargs: {
-            "ok": True,
-            "visible_text": ocr_text,
-            "ocr_available": True,
-            "engines_tried": ["fake"],
-            "ocr_engine": "fake",
-        },
-    )
+    model_text = "visible text " * 2500 + "end"
+    executor.set_image_read_handler(lambda **_kwargs: {"ok": True, "visible_text": model_text})
 
     result = executor.image_read(str(image_path), max_output_chars=12000)
 
     assert result["ok"] is True
-    assert result["visible_text"] == ocr_text
-    assert result["visible_text_total_chars"] == len(ocr_text)
+    assert result["visible_text"] == model_text
+    assert result["visible_text_total_chars"] == len(model_text)
     assert result["truncated"] is False
     assert result["source_complete"] is True
 
@@ -844,153 +837,93 @@ def test_image_read_resolves_upload_id_to_actual_path(tmp_path: Path) -> None:
     assert result["path"] == str(stored_path.resolve())
 
 
-def test_image_read_uses_local_ocr_when_no_runtime_handler(tmp_path: Path, monkeypatch) -> None:
+def test_image_read_sends_image_to_native_multimodal_model(tmp_path: Path, monkeypatch) -> None:
+    config = _config(tmp_path)
+    config.llm_provider = "openai_compatible"
+    config.llm_api_key_env_keys = ["VP_TEST_VISION_API_KEY"]
+    config.openai_base_url = "https://vision.example.invalid/v1"
+    config.openai_ca_cert_path = ""
+    config.openai_use_responses_api = False
+    config.model_fallbacks = []
+    monkeypatch.setenv("VP_TEST_VISION_API_KEY", "test-key")
+    backend = VPRuntimeBackend(config)
+    backend.tools.set_runtime_context(model="gpt-test-image")
+    image_path = tmp_path / "tiny.png"
+    image_path.write_bytes(_ONE_PIXEL_PNG)
+    requests: list[httpx.Request] = []
+
+    def receive(request: httpx.Request) -> httpx.Response:
+        requests.append(request)
+        return httpx.Response(
+            200,
+            json={
+                "id": "chatcmpl-vision-test",
+                "object": "chat.completion",
+                "created": 1,
+                "model": "gpt-test-image",
+                "choices": [{
+                    "index": 0,
+                    "message": {
+                        "role": "assistant",
+                        "content": json.dumps({"visible_text": "HELLO", "analysis": "A test image"}),
+                    },
+                    "finish_reason": "stop",
+                }],
+            },
+        )
+
+    with httpx.Client(transport=httpx.MockTransport(receive)) as client:
+        monkeypatch.setattr(backend, "_new_owned_http_client", lambda: client)
+        result = backend.tools.execute("image_read", {"path": str(image_path), "prompt": "Read the label."})
+
+    assert result["ok"], result
+    assert result["tool_name"] == "image_read"
+    assert result["read_strategy"] == "multimodal_only"
+    assert result["effective_model"] == "gpt-test-image"
+    assert result["visible_text"] == "HELLO"
+    assert result["analysis"] == "A test image"
+    assert result["diagnostics"]["visible_text_preview"] == "HELLO"
+    [request] = requests
+    assert request.url.path == "/v1/chat/completions"
+    body = json.loads(request.content)
+    assert body["model"] == "gpt-test-image"
+    assert "tools" not in body
+    [text, image] = body["messages"][-1]["content"]
+    assert text == {"type": "text", "text": "Read the label."}
+    assert image["type"] == "image_url"
+    assert base64.b64decode(image["image_url"]["url"].split(",", 1)[1]) == _ONE_PIXEL_PNG
+
+
+def test_image_read_reports_unsupported_model(tmp_path: Path) -> None:
     executor = LocalToolExecutor(_config(tmp_path))
     image_path = tmp_path / "tiny.png"
     image_path.write_bytes(_ONE_PIXEL_PNG)
-
-    monkeypatch.setattr(
-        LocalToolExecutor,
-        "_run_rapidocr_ocr",
-        lambda self, path, max_output_chars: {
-            "ok": True,
-            "engine": "rapidocr",
-            "available": True,
-            "visible_text": "HELLO OCR"[:max_output_chars],
-        },
-    )
-
-    result = executor.image_read(str(image_path))
-
-    assert result["ok"] is True
-    assert result["visible_text"] == "HELLO OCR"
-    assert result["read_strategy"] == "ocr_only"
-    assert result["fallback_reason"] == "no_runtime_image_reader"
-    assert result["ocr_available"] is True
-    assert result["engines_tried"] == ["rapidocr"]
-    assert result["model_capability_status"] == "not_invoked"
-    assert result["summary"] == "image_read · ocr_only · rapidocr"
-    assert result["diagnostics"]["visible_text_preview"] == "HELLO OCR"
-
-
-def test_image_read_falls_back_to_tesseract_when_rapidocr_is_unavailable(tmp_path: Path, monkeypatch) -> None:
-    executor = LocalToolExecutor(_config(tmp_path))
-    image_path = tmp_path / "tiny.png"
-    image_path.write_bytes(_ONE_PIXEL_PNG)
-
-    monkeypatch.setattr(
-        LocalToolExecutor,
-        "_run_rapidocr_ocr",
-        lambda self, path, max_output_chars: {
-            "ok": False,
-            "engine": "rapidocr",
-            "available": False,
-            "error": "rapidocr unavailable",
-        },
-    )
-    monkeypatch.setattr(
-        LocalToolExecutor,
-        "_run_tesseract_ocr",
-        lambda self, path, max_output_chars: {
-            "ok": True,
-            "engine": "tesseract",
-            "available": True,
-            "visible_text": "TESSERACT OCR"[:max_output_chars],
-        },
-    )
-
-    result = executor.image_read(str(image_path))
-
-    assert result["ok"] is True
-    assert result["visible_text"] == "TESSERACT OCR"
-    assert result["read_strategy"] == "ocr_only"
-    assert result["engines_tried"] == ["rapidocr", "tesseract"]
-    assert result["ocr_available"] is True
-
-
-def test_image_read_stays_successful_when_model_visual_path_is_unsupported(tmp_path: Path, monkeypatch) -> None:
-    executor = LocalToolExecutor(_config(tmp_path))
-    image_path = tmp_path / "tiny.png"
-    image_path.write_bytes(_ONE_PIXEL_PNG)
-
-    monkeypatch.setattr(
-        LocalToolExecutor,
-        "_run_rapidocr_ocr",
-        lambda self, path, max_output_chars: {
-            "ok": True,
-            "engine": "rapidocr",
-            "available": True,
-            "visible_text": "LOCAL OCR"[:max_output_chars],
-        },
-    )
-
-    def _handler(*, path: str, prompt: str, max_output_chars: int, model: str) -> dict[str, object]:
-        _ = (path, prompt, max_output_chars, model)
-        return {
-            "ok": False,
-            "error": "vision unsupported",
-            "model_capability_status": "unsupported_by_model",
-            "visible_text": "",
-            "analysis": "",
-        }
-
-    executor.set_image_read_handler(_handler)
-    result = executor.image_read(str(image_path))
-
-    assert result["ok"] is True
-    assert result["visible_text"] == "LOCAL OCR"
-    assert result["read_strategy"] == "ocr_only"
-    assert result["model_capability_status"] == "unsupported_by_model"
-    assert result["fallback_reason"] == "unsupported_by_model"
-
-
-def test_image_read_reports_ocr_unavailable_without_runtime_handler(tmp_path: Path, monkeypatch) -> None:
-    executor = LocalToolExecutor(_config(tmp_path))
-    image_path = tmp_path / "tiny.png"
-    image_path.write_bytes(_ONE_PIXEL_PNG)
-
-    monkeypatch.setattr(
-        LocalToolExecutor,
-        "_run_rapidocr_ocr",
-        lambda self, path, max_output_chars: {
-            "ok": False,
-            "engine": "rapidocr",
-            "available": False,
-            "error": "rapidocr unavailable",
-        },
-    )
-    monkeypatch.setattr(
-        LocalToolExecutor,
-        "_run_tesseract_ocr",
-        lambda self, path, max_output_chars: {
-            "ok": False,
-            "engine": "tesseract",
-            "available": False,
-            "error": "tesseract missing",
-        },
-    )
+    executor.set_image_read_handler(lambda **_kwargs: {
+        "ok": False,
+        "error": "vision unsupported",
+        "model_capability_status": "unsupported_by_model",
+    })
 
     result = executor.image_read(str(image_path))
 
     assert result["ok"] is False
-    assert result["fallback_reason"] == "ocr_unavailable"
-    assert result["ocr_available"] is False
-    assert result["summary"] == "image_read · ocr_unavailable"
-    assert "rapidocr unavailable" in str(result["error"])
-    assert result["diagnostics"]["fallback_reason"] == "ocr_unavailable"
+    assert result["visible_text"] == ""
+    assert result["model_capability_status"] == "unsupported_by_model"
+    assert "Choose a model that supports image input" in result["error"]
+    assert "vision unsupported" in result["error"]
+    assert result["diagnostics"]["error"] == result["error"]
 
 
-def test_ocr_status_prefers_rapidocr_and_reports_fallbacks(tmp_path: Path, monkeypatch) -> None:
+def test_image_read_requires_a_model_handler(tmp_path: Path) -> None:
     executor = LocalToolExecutor(_config(tmp_path))
-    monkeypatch.setattr(LocalToolExecutor, "_probe_rapidocr_status", staticmethod(lambda: (True, "")))
-    monkeypatch.setattr(LocalToolExecutor, "_probe_tesseract_status", staticmethod(lambda: (False, "tesseract is not installed")))
+    image_path = tmp_path / "tiny.png"
+    image_path.write_bytes(_ONE_PIXEL_PNG)
 
-    status = executor.ocr_status()
+    result = executor.image_read(str(image_path))
 
-    assert status["rapidocr_available"] is True
-    assert status["tesseract_available"] is False
-    assert status["default_engine"] == "rapidocr"
-    assert status["warning"] == ""
+    assert result["ok"] is False
+    assert result["model_capability_status"] == "not_invoked"
+    assert "requires a model that supports image input" in result["error"]
 
 
 def test_read_file_and_search_tools_use_canonical_names(tmp_path: Path) -> None:

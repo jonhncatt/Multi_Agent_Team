@@ -154,7 +154,7 @@ workbench_store = WorkbenchStore(
     agent_dir=AGENT_DIR,
 )
 _BACKEND_STARTUP_TIMER.mark("workbench_initialized")
-APP_VERSION = "3.1.7"
+APP_VERSION = "3.1.8"
 DESKTOP_CONTROL_TOKEN_PATH = Path(__file__).resolve().parent / "data" / "runtime" / "desktop-control-token"
 DESKTOP_EXIT_GRACE_SEC = 5.0
 app_update_manager = AppUpdateManager(app_dir=Path(__file__).resolve().parent.parent)
@@ -819,12 +819,9 @@ def get_tool_executor() -> Any:
 
 
 def _runtime_meta_payload() -> dict[str, Any]:
-    tools = get_tool_executor()
-    ocr_payload = tools.ocr_status() if hasattr(tools, "ocr_status") else {}
     return {
         "docker_available": False,
         "docker_message": "Docker status check disabled.",
-        "ocr_status": dict(ocr_payload or {}),
     }
 
 
@@ -1897,7 +1894,6 @@ def _runtime_provider_payload(*, include_runtime: bool = True, refresh_provider:
             else {
                 "docker_available": False,
                 "docker_message": "runtime status is loaded asynchronously",
-                "ocr_status": {},
             }
         )
     diagnostics = timer.snapshot(total_key="runtime_status_total_ms")
@@ -2136,7 +2132,6 @@ def _runtime_status_response_payload(
         git_branch=str(selected_project.get("git_branch") or ""),
         cwd=str(selected_project.get("root_path") or ""),
         runtime_status=runtime_status,
-        ocr_status=dict(runtime_meta.get("ocr_status") or {}),
         context_meter=context_meter,
         compaction_status=compaction_status,
     )
