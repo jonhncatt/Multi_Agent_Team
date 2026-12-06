@@ -1,6 +1,6 @@
 # Vintage Programmer
 
-![Version](https://img.shields.io/badge/version-3.1.7-blue)
+![Version](https://img.shields.io/badge/version-3.1.8-blue)
 ![Python](https://img.shields.io/badge/python-3.11%20%7C%203.14.10-blue)
 ![Backend](https://img.shields.io/badge/backend-FastAPI-green)
 ![Browser](https://img.shields.io/badge/browser-Playwright-green)
@@ -15,7 +15,7 @@
 
 [中文首页](README.md) · [English README](README.en.md) · [日本語 README](README.ja.md) · [Windows 指南](README.windows.md) · [文档索引](docs/README.md) · [发布流程](RELEASING.md)
 
-当前稳定版本：`3.1.7`
+当前稳定版本：`3.1.8`
 
 ## Stable Runtime
 
@@ -200,7 +200,7 @@ VP_LLM_PROVIDER=openrouter
 VP_OPENROUTER_API_KEY=your_openrouter_key
 VP_OPENROUTER_BASE_URL=https://openrouter.ai/api/v1
 VP_OPENROUTER_DEFAULT_MODEL=google/gemma-4-31b-it:free
-VP_OPENROUTER_MODEL_FALLBACKS=nvidia/nemotron-3-super-120b-a12b:free
+VP_OPENROUTER_MODEL_FALLBACKS=nvidia/nemotron-3.5-super-vl:free
 ```
 
 ### 本地 Ollama

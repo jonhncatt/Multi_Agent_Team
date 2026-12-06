@@ -1,6 +1,6 @@
 # Vintage Programmer Windows 指南
 
-当前稳定版本：`3.1.7`。
+当前稳定版本：`3.1.8`。
 
 ## Stable Runtime
 
@@ -135,7 +135,7 @@ VP_LLM_PROVIDER=openrouter
 VP_OPENROUTER_API_KEY=你的_openrouter_key
 VP_OPENROUTER_BASE_URL=https://openrouter.ai/api/v1
 VP_OPENROUTER_DEFAULT_MODEL=google/gemma-4-31b-it:free
-VP_OPENROUTER_MODEL_FALLBACKS=nvidia/nemotron-3-super-120b-a12b:free
+VP_OPENROUTER_MODEL_FALLBACKS=nvidia/nemotron-3.5-super-vl:free
 ```
 
 如果你看到的是这个模型页面：

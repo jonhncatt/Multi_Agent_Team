@@ -1,7 +1,7 @@
 # Vintage Programmer
 
-![Version](https://img.shields.io/badge/version-3.1.7-blue)
-![Python](https://img.shields.io/badge/python-3.11-blue)
+![Version](https://img.shields.io/badge/version-3.1.8-blue)
+![Python](https://img.shields.io/badge/python-3.11%20%7C%203.14.10-blue)
 ![License](https://img.shields.io/badge/license-MIT-lightgrey)
 
 一个本地优先、执行过程可观察的 AI Agent 工作台。
@@ -27,7 +27,7 @@ Vintage Programmer 不只展示最终回答，也展示一轮任务中的计划�
 
 ## 快速启动
 
-推荐 Python `3.11`，Python `3.12` 也可使用。
+回归测试覆盖 Python `3.11` 和 `3.14.10`。Python `3.12` 也可使用。用目标版本新建 `.venv` 后安装依赖。
 
 ```bash
 python -m venv .venv
