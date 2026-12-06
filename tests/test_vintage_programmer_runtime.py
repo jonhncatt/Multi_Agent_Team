@@ -738,14 +738,11 @@ class _FakeImageReadTools(_FakeTools):
                 "width": 494,
                 "height": 102,
                 "visible_text": "Vintage\nVP\nnew_validation_agent",
-                "analysis": "Extracted visible text from the image using local OCR.",
-                "summary": "image_read · ocr_only · rapidocr",
+                "analysis": "A header shows the project and product names.",
+                "summary": "image_read · multimodal_only",
                 "diagnostics": {
-                    "engines_tried": ["rapidocr"],
-                    "ocr_available": True,
-                    "ocr_engine": "rapidocr",
-                    "fallback_reason": "no_runtime_image_reader",
-                    "read_strategy": "ocr_only",
+                    "model_capability_status": "ok",
+                    "read_strategy": "multimodal_only",
                     "visible_text_preview": "Vintage / VP / new_validation_agent",
                 },
             }
@@ -6869,7 +6866,7 @@ def test_runtime_does_not_override_model_answer_after_image_read(tmp_path: Path)
 
     assert result["text"] == "产品名称是 MetaPixel，Logo 也是 MetaPixel。"
     assert "image_read_result_forced_summary" not in result["inspector"]["notes"]
-    assert result["tool_events"][0]["diagnostics"]["ocr_engine"] == "rapidocr"
+    assert result["tool_events"][0]["diagnostics"]["read_strategy"] == "multimodal_only"
     assert "Vintage" in result["tool_events"][0]["diagnostics"]["visible_text_preview"]
 
 

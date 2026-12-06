@@ -6,7 +6,6 @@ import json
 import fnmatch
 import hashlib
 import itertools
-import importlib
 import os
 import re
 import secrets
@@ -26,7 +25,7 @@ from html import unescape
 from pathlib import Path
 from typing import Any, Callable
 
-from PIL import Image, ImageEnhance, ImageOps
+from PIL import Image
 
 from app.action_validator import (
     blocked_supply_chain_command,
@@ -1447,273 +1446,6 @@ class LocalToolExecutor:
 
     def set_image_read_handler(self, handler: Callable[..., dict[str, Any]] | None) -> None:
         self._image_read_handler = handler
-
-    @staticmethod
-    def _normalize_ocr_text(text: str, *, max_output_chars: int) -> str:
-        raw = str(text or "").replace("\r\n", "\n").replace("\r", "\n")
-        lines = [line.rstrip() for line in raw.split("\n")]
-        cleaned = "\n".join(line for line in lines if line.strip())
-        cleaned = re.sub(r"\n{3,}", "\n\n", cleaned).strip()
-        # Do not discard OCR text here. Large tool payloads are stored once by
-        # ToolResultStore and exposed to the model through read_tool_result.
-        # Cutting here would make the omitted text impossible to recover.
-        return cleaned
-
-    @staticmethod
-    def _short_preview(value: Any, *, limit: int = 240) -> str:
-        return _truncate_output(str(value or ""), max_chars=max(1, int(limit))).strip()
-
-    @staticmethod
-    def _extract_rapidocr_text(payload: Any) -> str:
-        texts = getattr(payload, "txts", None)
-        if texts is not None:
-            return "\n".join(texts)
-
-        items = payload[0] if isinstance(payload, tuple) and payload else payload
-        if not isinstance(items, list):
-            return ""
-        parts: list[str] = []
-        for item in items:
-            text = ""
-            if isinstance(item, dict):
-                text = str(item.get("text") or item.get("value") or "").strip()
-            elif isinstance(item, (list, tuple)):
-                if len(item) >= 2:
-                    candidate = item[1]
-                    if isinstance(candidate, dict):
-                        text = str(candidate.get("text") or candidate.get("value") or "").strip()
-                    elif isinstance(candidate, (list, tuple)):
-                        text = str(candidate[0] or "").strip() if candidate else ""
-                    else:
-                        text = str(candidate or "").strip()
-                elif len(item) == 1 and isinstance(item[0], str):
-                    text = str(item[0] or "").strip()
-            if text:
-                parts.append(text)
-        return "\n".join(parts)
-
-    @staticmethod
-    def _probe_rapidocr() -> tuple[str | None, str]:
-        for module_name in ("rapidocr", "rapidocr_onnxruntime"):
-            if importlib.util.find_spec(module_name) is not None:
-                break
-        else:
-            return None, "rapidocr unavailable: Install rapidocr or rapidocr_onnxruntime"
-        if importlib.util.find_spec("onnxruntime") is None:
-            return None, "rapidocr unavailable: No module named 'onnxruntime'"
-        return module_name, ""
-
-    @staticmethod
-    def _probe_tesseract_status() -> tuple[bool, str]:
-        binary = shutil.which("tesseract")
-        if binary:
-            return True, binary
-        return False, "tesseract is not installed"
-
-    def ocr_status(self) -> dict[str, Any]:
-        rapidocr_module, rapidocr_detail = self._probe_rapidocr()
-        rapidocr_available = rapidocr_module is not None
-        tesseract_available, tesseract_detail = self._probe_tesseract_status()
-        warning = ""
-        if rapidocr_available:
-            warning = ""
-        elif not tesseract_available:
-            warning = f"{rapidocr_detail}; {tesseract_detail}"
-        elif not rapidocr_available:
-            warning = rapidocr_detail
-        return {
-            "rapidocr_available": rapidocr_available,
-            "rapidocr_detail": rapidocr_detail,
-            "tesseract_available": tesseract_available,
-            "tesseract_detail": tesseract_detail,
-            "default_engine": "rapidocr" if rapidocr_available else ("tesseract" if tesseract_available else ""),
-            "warning": warning,
-        }
-
-    @staticmethod
-    def _image_has_alpha(image: Image.Image) -> bool:
-        if image.mode in {"RGBA", "LA"}:
-            return True
-        return bool(image.info.get("transparency"))
-
-    def _prepare_image_for_ocr(self, path: str) -> tuple[str, Callable[[], None], list[str]]:
-        notes: list[str] = []
-        try:
-            with Image.open(path) as raw_image:
-                image = ImageOps.exif_transpose(raw_image)
-                if self._image_has_alpha(image):
-                    base = Image.new("RGBA", image.size, (255, 255, 255, 255))
-                    base.alpha_composite(image.convert("RGBA"))
-                    image = base.convert("RGB")
-                    notes.append("flattened_alpha")
-                elif image.mode not in {"RGB", "L"}:
-                    image = image.convert("RGB")
-                    notes.append(f"converted_mode:{raw_image.mode}->{image.mode}")
-
-                long_edge = max(image.size)
-                if long_edge:
-                    target_long_edge = long_edge
-                    if long_edge < 1600:
-                        target_long_edge = min(2400, max(1600, long_edge * 3))
-                    elif long_edge > 2400:
-                        target_long_edge = 2400
-                    if target_long_edge != long_edge:
-                        scale = float(target_long_edge) / float(long_edge)
-                        target_size = (
-                            max(1, int(round(image.width * scale))),
-                            max(1, int(round(image.height * scale))),
-                        )
-                        image = image.resize(target_size, Image.Resampling.LANCZOS)
-                        notes.append(f"resized_for_ocr:{target_size[0]}x{target_size[1]}")
-
-                if image.mode != "L":
-                    image = ImageOps.grayscale(image)
-                    notes.append("grayscale")
-                image = ImageOps.autocontrast(image)
-                image = ImageEnhance.Contrast(image).enhance(1.35)
-                notes.append("contrast_enhanced")
-
-                with tempfile.NamedTemporaryFile(prefix="vp_ocr_", suffix=".png", delete=False) as handle:
-                    temp_path = Path(handle.name)
-                image.save(temp_path, format="PNG", optimize=True)
-
-            def _cleanup() -> None:
-                try:
-                    temp_path.unlink(missing_ok=True)
-                except Exception:
-                    pass
-
-            return str(temp_path), _cleanup, notes
-        except Exception as exc:
-            return path, (lambda: None), [f"ocr_preprocess_failed:{exc}"]
-
-    def _run_rapidocr_ocr(self, path: str, max_output_chars: int) -> dict[str, Any]:
-        module_name, rapidocr_detail = self._probe_rapidocr()
-        if module_name is None:
-            return {
-                "ok": False,
-                "engine": "rapidocr",
-                "available": False,
-                "error": rapidocr_detail or "rapidocr unavailable",
-            }
-        try:
-            rapidocr_module = importlib.import_module(module_name)
-            engine = rapidocr_module.RapidOCR()
-            raw_result = engine(str(path))
-        except Exception as exc:
-            return {
-                "ok": False,
-                "engine": "rapidocr",
-                "available": True,
-                "error": f"rapidocr failed: {exc}",
-            }
-
-        text = self._normalize_ocr_text(
-            self._extract_rapidocr_text(raw_result),
-            max_output_chars=max_output_chars,
-        )
-        if not text:
-            return {
-                "ok": False,
-                "engine": "rapidocr",
-                "available": True,
-                "error": "rapidocr returned no readable text",
-            }
-        return {
-            "ok": True,
-            "engine": "rapidocr",
-            "available": True,
-            "visible_text": text,
-        }
-
-    def _run_tesseract_ocr(self, path: str, max_output_chars: int) -> dict[str, Any]:
-        available, binary_or_error = self._probe_tesseract_status()
-        if not available:
-            return {
-                "ok": False,
-                "engine": "tesseract",
-                "available": False,
-                "error": binary_or_error or "tesseract is not installed",
-            }
-        binary = binary_or_error
-        try:
-            proc = subprocess.run(
-                [binary, str(path), "stdout", "--psm", "6"],
-                capture_output=True,
-                text=True,
-                timeout=20,
-                check=False,
-            )
-        except Exception as exc:
-            return {
-                "ok": False,
-                "engine": "tesseract",
-                "available": True,
-                "error": f"tesseract failed: {exc}",
-            }
-
-        text = self._normalize_ocr_text(proc.stdout or "", max_output_chars=max_output_chars)
-        if not text:
-            stderr_text = str(proc.stderr or "").strip()
-            error = stderr_text or "tesseract returned no readable text"
-            return {
-                "ok": False,
-                "engine": "tesseract",
-                "available": True,
-                "error": error,
-            }
-        warning = str(proc.stderr or "").strip()
-        return {
-            "ok": True,
-            "engine": "tesseract",
-            "available": True,
-            "visible_text": text,
-            "warning": warning or "",
-        }
-
-    def _perform_local_image_ocr(self, path: str, max_output_chars: int) -> dict[str, Any]:
-        engines_tried: list[str] = []
-        warnings: list[str] = []
-        preprocess_notes: list[str] = []
-        available = False
-        last_error = ""
-        prepared_path, cleanup_prepared_path, prep_notes = self._prepare_image_for_ocr(path)
-        preprocess_notes.extend(note for note in prep_notes if note)
-        try:
-            for runner in (self._run_rapidocr_ocr, self._run_tesseract_ocr):
-                result = runner(prepared_path, max_output_chars)
-                engine = str(result.get("engine") or "").strip()
-                if engine:
-                    engines_tried.append(engine)
-                available = available or bool(result.get("available"))
-                warning = str(result.get("warning") or "").strip()
-                if warning:
-                    warnings.append(warning)
-                if bool(result.get("ok")):
-                    return {
-                        "ok": True,
-                        "visible_text": str(result.get("visible_text") or ""),
-                        "ocr_available": available,
-                        "engines_tried": engines_tried,
-                        "warning": "; ".join(item for item in warnings if item) or "",
-                        "ocr_engine": engine,
-                        "preprocess_notes": preprocess_notes,
-                    }
-                error = str(result.get("error") or "").strip()
-                if error:
-                    warnings.append(error)
-                    last_error = error
-        finally:
-            cleanup_prepared_path()
-        return {
-            "ok": False,
-            "visible_text": "",
-            "ocr_available": available,
-            "engines_tried": engines_tried,
-            "warning": "; ".join(item for item in warnings if item) or "",
-            "error": last_error or ("ocr_unavailable" if not available else "ocr returned no readable text"),
-            "preprocess_notes": preprocess_notes,
-        }
 
     def _current_access_roots(self) -> list[Path]:
         roots: list[Path] = []
@@ -4262,7 +3994,7 @@ class LocalToolExecutor:
             {
                 "type": "function",
                 "name": "image_read",
-                "description": "Read a local image with zero-config OCR first, then optional multimodal analysis, and return visible text plus a concise analysis.",
+                "description": "Use the active vision-capable model to read visible text and analyze one local image.",
                 "parameters": {
                     "type": "object",
                     "properties": {
@@ -6450,216 +6182,70 @@ class LocalToolExecutor:
                 "model_capability_status": "read_error",
             }
 
-        inspected_path = str(inspect_payload.get("path") or resolved_path)
-        ocr_payload = self._perform_local_image_ocr(inspected_path, max_output_chars=max_output_chars)
-
-        multimodal_payload: dict[str, Any] = {}
-        if callable(self._image_read_handler):
+        handler = self._image_read_handler
+        if handler is None:
+            result = {
+                "ok": False,
+                "error": "Image reading requires a model that supports image input.",
+                "model_capability_status": "not_invoked",
+            }
+        else:
             try:
-                handler_result = self._image_read_handler(
-                    path=inspected_path,
+                result = handler(
+                    path=str(inspect_payload.get("path") or resolved_path),
                     prompt=str(prompt or ""),
                     max_output_chars=max_output_chars,
                     model=self._current_model_hint(),
                 )
             except Exception as exc:
-                multimodal_payload = {
-                    "ok": False,
-                    "error": f"image_read failed: {exc}",
-                    "model_capability_status": "read_error",
-                    "visible_text": "",
-                    "analysis": "",
-                }
-            else:
-                if not isinstance(handler_result, dict):
-                    multimodal_payload = {
-                        "ok": False,
-                        "error": "image_read failed: invalid result",
-                        "model_capability_status": "read_error",
-                        "visible_text": "",
-                        "analysis": "",
-                    }
-                else:
-                    multimodal_payload = dict(handler_result)
+                result = {"ok": False, "error": f"image_read failed: {exc}"}
 
-        ocr_text = str(ocr_payload.get("visible_text") or "").strip()
-        multimodal_ok = bool(multimodal_payload.get("ok"))
-        multimodal_text = str(multimodal_payload.get("visible_text") or "").strip()
-        multimodal_analysis = str(multimodal_payload.get("analysis") or "").strip()
+        if not isinstance(result, dict):
+            result = {"ok": False, "error": "image_read failed: invalid result"}
 
-        warning_parts = [
+        ok = bool(result.get("ok"))
+        visible_text = str(result.get("visible_text") or "").strip() if ok else ""
+        analysis = str(result.get("analysis") or "").strip() if ok else ""
+        capability_status = str(result.get("model_capability_status") or ("ok" if ok else "read_error"))
+        warnings = (
             str(inspect_payload.get("warning") or "").strip(),
-            str(ocr_payload.get("warning") or "").strip(),
-            str(multimodal_payload.get("warning") or "").strip(),
-        ]
-        warning_text = "; ".join(item for item in warning_parts if item)
-
-        payload = dict(inspect_payload)
-        payload.setdefault("tool_name", "image_read")
-        payload["engines_tried"] = list(ocr_payload.get("engines_tried") or [])
-        payload["ocr_available"] = bool(ocr_payload.get("ocr_available"))
-        payload["warning"] = warning_text or None
-        payload["ocr_engine"] = str(ocr_payload.get("ocr_engine") or "").strip()
-        payload["preprocess_notes"] = list(ocr_payload.get("preprocess_notes") or [])
-        payload["effective_model"] = str(multimodal_payload.get("effective_model") or "").strip() or None
-
-        def _complete_image_payload(result: dict[str, Any]) -> dict[str, Any]:
-            visible = str(result.get("visible_text") or "")
-            analysis = str(result.get("analysis") or "")
-            result.update(
-                {
-                    "visible_text_total_chars": len(visible),
-                    "analysis_total_chars": len(analysis),
-                    "truncated": False,
-                    "has_more": False,
-                    "source_complete": True,
-                }
-            )
-            return result
-
-        if ocr_text and multimodal_ok:
-            payload.update(
-                {
-                    "ok": True,
-                    "visible_text": ocr_text,
-                    "analysis": multimodal_analysis or "Extracted visible text via local OCR and supplemented the image analysis with the model.",
-                    "model_capability_status": str(multimodal_payload.get("model_capability_status") or "ok"),
-                    "read_strategy": "hybrid",
-                    "fallback_reason": "",
-                }
-            )
-            payload["summary"] = f"image_read · hybrid · {payload.get('ocr_engine') or 'ocr'}"
-            payload["diagnostics"] = {
-                "engines_tried": list(payload.get("engines_tried") or []),
-                "ocr_available": bool(payload.get("ocr_available")),
-                "ocr_engine": str(payload.get("ocr_engine") or ""),
-                "preprocess_notes": list(payload.get("preprocess_notes") or []),
-                "fallback_reason": "",
-                "read_strategy": "hybrid",
-                "model_capability_status": str(payload.get("model_capability_status") or ""),
-                "visible_text_preview": self._short_preview(payload.get("visible_text"), limit=240),
-                "analysis_preview": self._short_preview(payload.get("analysis"), limit=240),
-                "warning": payload.get("warning"),
-            }
-            return _complete_image_payload(payload)
-
-        if ocr_text:
-            fallback_reason = ""
-            if not callable(self._image_read_handler):
-                fallback_reason = "no_runtime_image_reader"
-            elif multimodal_payload:
-                fallback_reason = str(multimodal_payload.get("model_capability_status") or "").strip() or "multimodal_unavailable"
-            payload.update(
-                {
-                    "ok": True,
-                    "visible_text": ocr_text,
-                    "analysis": multimodal_analysis or "Extracted visible text from the image using local OCR.",
-                    "model_capability_status": str(multimodal_payload.get("model_capability_status") or ("not_invoked" if not callable(self._image_read_handler) else "read_error")),
-                    "read_strategy": "ocr_only",
-                    "fallback_reason": fallback_reason,
-                }
-            )
-            engine_label = str(payload.get("ocr_engine") or "ocr").strip()
-            payload["summary"] = f"image_read · ocr_only · {engine_label}"
-            payload["diagnostics"] = {
-                "engines_tried": list(payload.get("engines_tried") or []),
-                "ocr_available": bool(payload.get("ocr_available")),
-                "ocr_engine": engine_label,
-                "preprocess_notes": list(payload.get("preprocess_notes") or []),
-                "fallback_reason": fallback_reason,
-                "read_strategy": "ocr_only",
-                "model_capability_status": str(payload.get("model_capability_status") or ""),
-                "visible_text_preview": self._short_preview(payload.get("visible_text"), limit=240),
-                "analysis_preview": self._short_preview(payload.get("analysis"), limit=240),
-                "warning": payload.get("warning"),
-            }
-            return _complete_image_payload(payload)
-
-        if multimodal_ok:
-            payload.update(
-                {
-                    "ok": True,
-                    "visible_text": multimodal_text,
-                    "analysis": multimodal_analysis,
-                    "model_capability_status": str(multimodal_payload.get("model_capability_status") or "ok"),
-                    "read_strategy": "multimodal_only",
-                    "fallback_reason": str(ocr_payload.get("error") or "").strip(),
-                }
-            )
-            payload["summary"] = "image_read · multimodal_only"
-            payload["diagnostics"] = {
-                "engines_tried": list(payload.get("engines_tried") or []),
-                "ocr_available": bool(payload.get("ocr_available")),
-                "ocr_engine": str(payload.get("ocr_engine") or ""),
-                "preprocess_notes": list(payload.get("preprocess_notes") or []),
-                "fallback_reason": str(payload.get("fallback_reason") or ""),
-                "read_strategy": "multimodal_only",
-                "model_capability_status": str(payload.get("model_capability_status") or ""),
-                "visible_text_preview": self._short_preview(payload.get("visible_text"), limit=240),
-                "analysis_preview": self._short_preview(payload.get("analysis"), limit=240),
-                "warning": payload.get("warning"),
-            }
-            return _complete_image_payload(payload)
-
-        if not bool(ocr_payload.get("ocr_available")):
-            ocr_reason = str(ocr_payload.get("warning") or ocr_payload.get("error") or "").strip()
-            error_text = ocr_reason or "local OCR is unavailable"
-            if not callable(self._image_read_handler) and not error_text:
-                error_text = "local OCR is unavailable and no runtime image reader is configured"
-            elif str(multimodal_payload.get("error") or "").strip():
-                error_text = str(multimodal_payload.get("error") or "").strip()
-            payload.update(
-                {
-                    "ok": False,
-                    "visible_text": "",
-                    "analysis": "",
-                    "error": error_text,
-                    "model_capability_status": str(multimodal_payload.get("model_capability_status") or ("not_invoked" if not callable(self._image_read_handler) else "read_error")),
-                    "read_strategy": "",
-                    "fallback_reason": "ocr_unavailable",
-                }
-            )
-            payload["summary"] = "image_read · ocr_unavailable"
-            payload["diagnostics"] = {
-                "engines_tried": list(payload.get("engines_tried") or []),
-                "ocr_available": bool(payload.get("ocr_available")),
-                "ocr_engine": str(payload.get("ocr_engine") or ""),
-                "preprocess_notes": list(payload.get("preprocess_notes") or []),
-                "fallback_reason": "ocr_unavailable",
-                "read_strategy": "",
-                "model_capability_status": str(payload.get("model_capability_status") or ""),
-                "visible_text_preview": "",
-                "analysis_preview": "",
-                "warning": payload.get("warning"),
-                "error": payload.get("error"),
-            }
-            return payload
-
-        payload.update(
-            {
-                "ok": False,
-                "visible_text": "",
-                "analysis": "",
-                "error": str(multimodal_payload.get("error") or ocr_payload.get("error") or "image_read failed").strip(),
-                "model_capability_status": str(multimodal_payload.get("model_capability_status") or ("not_invoked" if not callable(self._image_read_handler) else "read_error")),
-                "read_strategy": "",
-                "fallback_reason": str(ocr_payload.get("error") or "").strip() or "no_readable_text_detected",
-            }
+            str(result.get("warning") or "").strip(),
         )
-        payload["summary"] = "image_read · no_readable_text_detected"
-        payload["diagnostics"] = {
-            "engines_tried": list(payload.get("engines_tried") or []),
-            "ocr_available": bool(payload.get("ocr_available")),
-            "ocr_engine": str(payload.get("ocr_engine") or ""),
-            "preprocess_notes": list(payload.get("preprocess_notes") or []),
-            "fallback_reason": str(payload.get("fallback_reason") or ""),
-            "read_strategy": "",
-            "model_capability_status": str(payload.get("model_capability_status") or ""),
-            "visible_text_preview": "",
-            "analysis_preview": "",
-            "warning": payload.get("warning"),
-            "error": payload.get("error"),
+        warning = "; ".join(dict.fromkeys(item for item in warnings if item)) or None
+        strategy = "multimodal_only" if ok else ""
+        diagnostics = {
+            "read_strategy": strategy,
+            "model_capability_status": capability_status,
+            "visible_text_preview": _truncate_output(visible_text, max_chars=240).strip(),
+            "analysis_preview": _truncate_output(analysis, max_chars=240).strip(),
+            "warning": warning,
         }
+        payload = {
+            **inspect_payload,
+            "ok": ok,
+            "tool_name": "image_read",
+            "visible_text": visible_text,
+            "analysis": analysis,
+            "model_capability_status": capability_status,
+            "read_strategy": strategy,
+            "effective_model": str(result.get("effective_model") or "").strip() or None,
+            "summary": f"image_read · {strategy or capability_status}",
+            "warning": warning,
+            "diagnostics": diagnostics,
+        }
+        if ok:
+            payload.update(
+                visible_text_total_chars=len(visible_text),
+                analysis_total_chars=len(analysis),
+                truncated=False,
+                has_more=False,
+                source_complete=True,
+            )
+        else:
+            error = str(result.get("error") or "").strip() or "image_read failed"
+            if capability_status == "unsupported_by_model":
+                error = f"Choose a model that supports image input. {error}"
+            payload["error"] = diagnostics["error"] = error
         return payload
 
     @_invalidates_filename_cache

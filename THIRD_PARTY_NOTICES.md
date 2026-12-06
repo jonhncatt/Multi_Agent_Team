@@ -34,9 +34,6 @@ The Python dependency list below covers direct dependencies declared in `require
 | `openpyxl` | 3.1.5 | MIT | runtime |
 | `Pillow` | 12.2.0 | MIT-CMU | runtime |
 | `pillow-heif` | 1.3.0 | BSD-3-Clause | runtime |
-| `rapidocr-onnxruntime` | 1.4.4 | Apache-2.0 | runtime, Python below 3.13 |
-| `rapidocr` | 3.10.0 | Apache-2.0, model notices in wheel | runtime, Python 3.13 and later |
-| `onnxruntime` | 1.26.0 | MIT | runtime |
 | `playwright` | 1.60.0 | Apache-2.0 | runtime |
 | `pathspec` | 0.12.1 | MPL-2.0 | runtime, filesystem ignore-pattern parsing only; unmodified dependency, no vendored source |
 | `pytest` | 9.0.3 | MIT | development/test |
@@ -63,22 +60,21 @@ No GPLv2 direct dependency was identified from the current `requirements*.txt` d
 
 ### MIT Family
 
-`annotated-doc`, `annotated-types`, `anyio`, `beautifulsoup4`, `cffi`, `charset-normalizer`, `colorclass`, `compressed-rtf`, `et-xmlfile`, `greenlet`, `h11`, `iniconfig`, `jiter`, `langchain-core`, `langchain-protocol`, `langsmith`, `lark`, `msoffcrypto-tool`, `openpyxl`, `pdfminer.six`, `pluggy`, `pyclipper`, `pydantic-core`, `pyee`, `pyparsing`, `PyYAML`, `red-black-tree-mod`, `six`, `soupsieve`, `tiktoken`, `tqdm`, `typing-inspection`, `tzlocal`, `urllib3`
+`annotated-doc`, `annotated-types`, `anyio`, `beautifulsoup4`, `cffi`, `charset-normalizer`, `colorclass`, `compressed-rtf`, `et-xmlfile`, `greenlet`, `h11`, `iniconfig`, `jiter`, `langchain-core`, `langchain-protocol`, `langsmith`, `lark`, `msoffcrypto-tool`, `openpyxl`, `pdfminer.six`, `pluggy`, `pydantic-core`, `pyee`, `pyparsing`, `PyYAML`, `red-black-tree-mod`, `soupsieve`, `tiktoken`, `tqdm`, `typing-inspection`, `tzlocal`, `urllib3`
 
 ### BSD Family
 
-`click`, `easygui`, `ebcdic`, `httpcore`, `httpx`, `idna`, `jsonpatch`, `jsonpointer`, `lxml`, `olefile`, `oletools`, `pillow-heif`, `protobuf`, `pycparser`, `Pygments`, `pypdf`, `shapely`, `starlette`, `uvicorn`, `uuid-utils`, `zstandard`
+`click`, `easygui`, `ebcdic`, `httpcore`, `httpx`, `idna`, `jsonpatch`, `jsonpointer`, `lxml`, `olefile`, `oletools`, `pillow-heif`, `pycparser`, `Pygments`, `pypdf`, `starlette`, `uvicorn`, `uuid-utils`, `zstandard`
 
 ### Apache-2.0 Family
 
-`cryptography`, `distro`, `flatbuffers`, `openai`, `opencv-python`, `orjson`, `packaging`, `playwright`, `pypdfium2`, `python-multipart`, `rapidocr-onnxruntime`, `regex`, `requests`, `requests-toolbelt`, `sniffio`, `tenacity`
+`cryptography`, `distro`, `openai`, `orjson`, `packaging`, `playwright`, `pypdfium2`, `python-multipart`, `regex`, `requests`, `requests-toolbelt`, `sniffio`, `tenacity`
 
 ### Other / Additional Permissive Or File-Level Licenses
 
 | Package | Version | License metadata |
 | --- | ---: | --- |
 | `certifi` | 2025.1.31 | MPL-2.0 |
-| `numpy` | 1.26.4 | BSD-style license text in package metadata |
 | `Pillow` | 12.2.0 | MIT-CMU |
 | `typing-extensions` | 4.15.0 | PSF-2.0 |
 

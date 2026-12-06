@@ -10,7 +10,7 @@
 
 ## Python Version
 
-公司电脑要求 Python `3.14.10` 时，请使用标准的 64 位 CPython，按下方步骤新建 `.venv`。依赖会自动安装兼容的 RapidOCR，OCR 模型随软件包安装。
+公司电脑要求 Python `3.14.10` 时，请使用标准的 64 位 CPython，按下方步骤新建 `.venv`。读取图片文字或内容时，请在 VP 中选择支持图片输入的模型。
 
 从 Python 3.11 或 3.12 升级时，先退出 VP，再将原来的 `.venv` 改名为 `.venv-backup` 或其他未占用的目录名。随后用 Python 3.14.10 重建 `.venv`。已有的 `.env` 和项目数据可继续使用。
 

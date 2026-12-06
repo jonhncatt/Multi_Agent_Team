@@ -10,6 +10,7 @@ on:
       - "desktop/**"
       - "requirements*.txt"
       - "app/local_tools.py"
+      - "app/vp_runtime_backend.py"
       - "tests/test_desktop_assets.py"
       - "tests/test_desktop_launcher.py"
       - "tests/test_local_tools_public_surface.py"
@@ -19,6 +20,7 @@ on:
       - "desktop/**"
       - "requirements*.txt"
       - "app/local_tools.py"
+      - "app/vp_runtime_backend.py"
       - "tests/test_desktop_assets.py"
       - "tests/test_desktop_launcher.py"
       - "tests/test_local_tools_public_surface.py"
@@ -63,14 +65,14 @@ jobs:
       - name: Verify Windows Shell can extract the executable icon
         run: python desktop/windows/verify_executable_icon.py dist/VintageProgrammer.exe
 
-      - name: Test backend and OCR in the deployment environment
+      - name: Test backend and multimodal image reading in the deployment environment
         shell: pwsh
         run: |
           python -m venv .venv
           .\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt
           .\.venv\Scripts\python.exe -m pytest -q `
             tests/integration/test_chat_vintage_programmer_api.py::test_health_endpoint_is_lightweight `
-            tests/test_local_tools_public_surface.py::test_image_read_recognizes_text_with_installed_rapidocr
+            tests/test_local_tools_public_surface.py::test_image_read_sends_image_to_native_multimodal_model
 
       - name: Smoke-test executable configuration
         shell: pwsh

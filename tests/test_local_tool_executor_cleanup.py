@@ -69,7 +69,6 @@ ALLOWED_PUBLIC_NON_TOOL_METHODS = {
     "docker_available",
     "docker_status",
     "execute",
-    "ocr_status",
     "set_image_read_handler",
     "set_runtime_context",
 }

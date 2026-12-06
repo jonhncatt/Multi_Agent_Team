@@ -97,9 +97,6 @@ class _FakeRuntimeStatusTools:
     def docker_status(self) -> tuple[bool, str]:
         return False, "stub"
 
-    def ocr_status(self) -> dict[str, object]:
-        return {"available": False, "reason": "stub"}
-
 
 class _FakeVintageRuntime:
     def __init__(self) -> None:
@@ -1986,6 +1983,7 @@ def test_bootstrap_runtime_status_and_thread_alias_endpoints(monkeypatch, tmp_pa
     assert runtime_response.status_code == 200
     runtime_payload = runtime_response.json()
     assert runtime_payload["ok"] is True
+    assert runtime_payload["ocr_status"] == {}
     assert runtime_payload["project_id"] == bootstrap_payload["default_project_id"]
     assert runtime_payload["runtime_status"]["workspace_label"]
     assert runtime_payload["runtime_status"]["workspace_boundary"]["model_view"]["permission_profile"] == "auto"
